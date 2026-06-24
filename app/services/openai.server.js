@@ -31,6 +31,71 @@ export function createOpenAIService(apiKey = process.env.OPENAI_API_KEY) {
     }));
   };
 
+  /**
+   * OpenAI requires every assistant tool_call to be immediately followed
+   * by matching tool messages. Stored chat history can contain orphaned
+   * tool calls from previous turns, so we strip invalid historical tool calls.
+   */
+  const sanitizeOpenAIMessages = (messages = []) => {
+    const cleaned = [];
+
+    for (let i = 0; i < messages.length; i += 1) {
+      const message = messages[i];
+
+      if (
+        message.role === "assistant" &&
+        Array.isArray(message.tool_calls) &&
+        message.tool_calls.length > 0
+      ) {
+        const requiredIds = new Set(
+          message.tool_calls.map((toolCall) => toolCall.id).filter(Boolean),
+        );
+
+        const followingToolMessages = [];
+        let j = i + 1;
+
+        while (j < messages.length && messages[j].role === "tool") {
+          followingToolMessages.push(messages[j]);
+          j += 1;
+        }
+
+        const responseIds = new Set(
+          followingToolMessages
+            .map((toolMessage) => toolMessage.tool_call_id)
+            .filter(Boolean),
+        );
+
+        const hasAllToolResponses =
+          requiredIds.size > 0 &&
+          [...requiredIds].every((id) => responseIds.has(id));
+
+        if (hasAllToolResponses) {
+          cleaned.push(message, ...followingToolMessages);
+          i = j - 1;
+        } else {
+          cleaned.push({
+            role: "assistant",
+            content:
+              message.content ||
+              "I checked the store information and can continue helping.",
+          });
+
+          i = j - 1;
+        }
+
+        continue;
+      }
+
+      if (message.role === "tool") {
+        continue;
+      }
+
+      cleaned.push(message);
+    }
+
+    return cleaned;
+  };
+
   const toOpenAIMessages = (messages = [], systemInstruction) => {
     const converted = [{ role: "system", content: systemInstruction }];
 
@@ -59,6 +124,7 @@ export function createOpenAIService(apiKey = process.env.OPENAI_API_KEY) {
                   : JSON.stringify(result.content),
             });
           }
+
           continue;
         }
 
@@ -93,7 +159,7 @@ export function createOpenAIService(apiKey = process.env.OPENAI_API_KEY) {
       }
     }
 
-    return converted;
+    return sanitizeOpenAIMessages(converted);
   };
 
   const streamConversation = async (
