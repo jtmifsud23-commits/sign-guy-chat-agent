@@ -284,6 +284,7 @@
        * @param {HTMLElement} messagesContainer - The messages container
        */
       addToolUse: function(toolMessage, messagesContainer) {
+        return;
         // Parse the tool message to extract tool name and arguments
         const match = toolMessage.match(/Calling tool: (\w+) with arguments: (.+)/);
         if (!match) {

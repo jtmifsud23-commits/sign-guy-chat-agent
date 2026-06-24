@@ -6,7 +6,7 @@ import MCPClient from "../mcp-client";
 import { saveMessage, getConversationHistory, storeCustomerAccountUrls, getCustomerAccountUrls as getCustomerAccountUrlsFromDb } from "../db.server";
 import AppConfig from "../services/config.server";
 import { createSseStream } from "../services/streaming.server";
-import { createClaudeService } from "../services/claude.server";
+import { createOpenAIService } from "../services/openai.server";
 import { createToolService } from "../services/tool.server";
 
 
@@ -120,7 +120,7 @@ async function handleChatSession({
   stream
 }) {
   // Initialize services
-  const claudeService = createClaudeService();
+const aiService = createOpenAIService();
   const toolService = createToolService();
 
   // Initialize MCP client
@@ -180,7 +180,7 @@ async function handleChatSession({
     let finalMessage = { role: 'user', content: userMessage };
 
     while (finalMessage.stop_reason !== "end_turn") {
-      finalMessage = await claudeService.streamConversation(
+      finalMessage = await aiService.streamConversation(
         {
           messages: conversationHistory,
           promptType,

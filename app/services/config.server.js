@@ -6,7 +6,7 @@
 export const AppConfig = {
   // API Configuration
   api: {
-    defaultModel: 'claude-sonnet-4-20250514',
+   defaultModel: process.env.OPENAI_MODEL || 'gpt-5.5',
     maxTokens: 2000,
     defaultPromptType: 'standardAssistant',
   },
